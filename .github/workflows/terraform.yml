@@ -1,0 +1,81 @@
+name: Deploy Azure Windows VM
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform Windows VM Deployment
+    runs-on: ubuntu-latest
+
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_AZURE_SECRET_ID: ${{ secrets.ZURE_SECRET_ID }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_admin_password: ${{ secrets.WINDOWS_ADMIN_PASSWORD }}
+
+    steps:
+
+      # Step 1: Checkout Repository
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Step 2: Azure Login
+
+      - name: Azure Login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Step 3: Install Terraform
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.0"
+
+      # Step 4: Terraform Init
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      # Step 5: Terraform Format
+
+      - name: Terraform Format
+        run: terraform fmt -check
+
+      # Step 6: Terraform Validate
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      # Step 7: Terraform Plan
+
+      - name: Terraform Plan
+        run: terraform plan -input=false -out=tfplan
+
+      # Step 8: Terraform Apply
+
+      - name: Terraform Apply
+        run: terraform apply -input=false -auto-approve tfplan
+
+      # Step 9: Terraform Output
+
+      - name: Terraform Output
+        run: terraform output
